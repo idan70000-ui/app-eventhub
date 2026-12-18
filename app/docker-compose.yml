@@ -1,0 +1,33 @@
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - eventhub
+
+  backend:
+    build: ./backend
+    ports:
+      - "3005:3000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017/eventhub
+    depends_on:
+      - mongo
+    networks:
+      - eventhub
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8081:8080"
+    depends_on:
+      - backend
+    networks:
+      - eventhub
+
+volumes:
+  mongo_data:
+
+networks:
+  eventhub:
