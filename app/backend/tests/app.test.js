@@ -9,7 +9,8 @@ beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
   process.env.MONGO_URI = mongoServer.getUri() + 'eventhub';
   app = require('../app');
-  await new Promise(res => setTimeout(res, 500));
+  const { connect } = require('../db');
+  await connect();
 });
 
 afterAll(async () => {

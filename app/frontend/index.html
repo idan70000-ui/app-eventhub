@@ -116,11 +116,25 @@
               ${e.date ? `<span class="date">📅 ${e.date}</span>` : ''}
               <span class="count">✓ ${(e.attendees || []).length} נרשמו</span>
             </div>
-            <button class="btn-primary" onclick="openRegisterModal('${e._id}', \`${e.name.replace(/`/g,'')}\`)">פרטים והרשמה →</button>
+            <div class="card-actions">
+              <button class="btn-primary" onclick="openRegisterModal('${e._id}', \`${e.name.replace(/`/g,'')}\`)">פרטים והרשמה →</button>
+              <button class="btn-delete" onclick="deleteEvent('${e._id}')" title="מחק אירוע">🗑</button>
+            </div>
           </div>
         `).join('');
       } catch {
         grid.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><p>שגיאה בטעינת אירועים</p></div>`;
+      }
+    }
+
+    async function deleteEvent(id) {
+      if (!confirm('למחוק את האירוע?')) return;
+      try {
+        await fetch(`${API}/events/${id}`, { method: 'DELETE' });
+        await loadEvents();
+        showToast('🗑 האירוע נמחק');
+      } catch {
+        showToast('שגיאה במחיקה', 'error');
       }
     }
 
