@@ -578,6 +578,12 @@ input[type="date"] { color-scheme: dark; }
   display: flex;
   gap: 8px;
   align-items: center;
+  margin-top: 0.9rem;
+}
+
+.card-actions button {
+  width: auto;
+  margin-top: 0;
 }
 
 .card-actions .btn-primary {
