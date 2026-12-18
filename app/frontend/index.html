@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EventHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <span class="logo">Event<span class="logo-dot">Hub</span></span>
+    <button class="btn-primary" onclick="openCreateModal()">+ אירוע חדש</button>
+  </header>
+
+  <div class="hero">
+    <div class="hero-dots">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <div class="hero-badge">🎉 מערכת ניהול אירועים</div>
+    <h1>האירועים שלך<br>במקום אחד</h1>
+    <p>צור אירועים, הירשם ועקוב אחרי המשתתפים בקלות</p>
+  </div>
+
+  <main>
+    <div class="section-header">
+      <span class="section-title">אירועים קרובים</span>
+    </div>
+    <div class="events-grid" id="eventsGrid">
+      <div class="empty">
+        <div class="empty-icon">⏳</div>
+        <p>טוען אירועים...</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Create Event Modal -->
+  <div class="modal-overlay" id="createModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>✨ אירוע חדש</h2>
+        <button class="modal-close" onclick="closeModals()">✕</button>
+      </div>
+      <label>שם האירוע *
+        <input type="text" id="newName" placeholder="לדוגמה: הרצאת DevOps">
+      </label>
+      <label>תיאור
+        <textarea id="newDesc" rows="3" placeholder="תאר את האירוע..."></textarea>
+      </label>
+      <label>תאריך
+        <input type="date" id="newDate">
+      </label>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModals()">ביטול</button>
+        <button class="btn-primary" onclick="createEvent()">צור אירוע</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Register Modal -->
+  <div class="modal-overlay" id="registerModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="registerTitle">הרשמה לאירוע</h2>
+        <button class="modal-close" onclick="closeModals()">✕</button>
+      </div>
+      <label>שמך המלא *
+        <input type="text" id="registerName" placeholder="לדוגמה: ישראל ישראלי">
+      </label>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeModals()">סגור</button>
+        <button class="btn-accent" onclick="registerToEvent()">הירשם ✓</button>
+      </div>
+      <div class="attendees-section">
+        <div class="attendees-title">👥 רשומים לאירוע</div>
+        <ul class="attendees-list" id="attendeesList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API = window.ENV_API_URL || 'http://localhost:3005';
+    let currentEventId = null;
+    const EMOJIS = ['🎤','🎯','🚀','🎓','💡','🎨','🏆','⚡','🌟','🎪'];
+
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    async function loadEvents() {
+      const grid = document.getElementById('eventsGrid');
+      try {
+        const res = await fetch(`${API}/events`);
+        const events = await res.json();
+        if (!events.length) {
+          grid.innerHTML = `
+            <div class="empty">
+              <div class="empty-icon">🗓️</div>
+              <p>אין אירועים עדיין — צור את הראשון!</p>
+            </div>`;
+          return;
+        }
+        grid.innerHTML = events.map((e, i) => `
+          <div class="card">
+            <div class="card-emoji">${EMOJIS[i % EMOJIS.length]}</div>
+            <h2>${e.name}</h2>
+            ${e.description ? `<p class="desc">${e.description}</p>` : ''}
+            <div class="card-meta">
+              ${e.date ? `<span class="date">📅 ${e.date}</span>` : ''}
+              <span class="count">✓ ${(e.attendees || []).length} נרשמו</span>
+            </div>
+            <button class="btn-primary" onclick="openRegisterModal('${e._id}', \`${e.name.replace(/`/g,'')}\`)">פרטים והרשמה →</button>
+          </div>
+        `).join('');
+      } catch {
+        grid.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><p>שגיאה בטעינת אירועים</p></div>`;
+      }
+    }
+
+    function openCreateModal() {
+      document.getElementById('createModal').classList.add('active');
+      setTimeout(() => document.getElementById('newName').focus(), 100);
+    }
+
+    async function openRegisterModal(id, name) {
+      currentEventId = id;
+      document.getElementById('registerTitle').textContent = `הרשמה: ${name}`;
+      document.getElementById('registerModal').classList.add('active');
+      await loadAttendees(id);
+      setTimeout(() => document.getElementById('registerName').focus(), 100);
+    }
+
+    async function loadAttendees(id) {
+      const list = document.getElementById('attendeesList');
+      try {
+        const res = await fetch(`${API}/events/${id}/attendees`);
+        const data = await res.json();
+        list.innerHTML = data.attendees.length
+          ? data.attendees.map(a => `<li>${a}</li>`).join('')
+          : '<li style="background:transparent;color:var(--text-muted);padding-right:0">אין רשומים עדיין</li>';
+      } catch {
+        list.innerHTML = '<li style="color:var(--accent)">שגיאה בטעינה</li>';
+      }
+    }
+
+    function closeModals() {
+      document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+      currentEventId = null;
+    }
+
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', e => { if (e.target === overlay) closeModals(); });
+    });
+
+    async function createEvent() {
+      const name = document.getElementById('newName').value.trim();
+      if (!name) { showToast('נדרש שם אירוע', 'error'); return; }
+      try {
+        await fetch(`${API}/events`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            description: document.getElementById('newDesc').value,
+            date: document.getElementById('newDate').value
+          })
+        });
+        closeModals();
+        document.getElementById('newName').value = '';
+        document.getElementById('newDesc').value = '';
+        document.getElementById('newDate').value = '';
+        await loadEvents();
+        showToast('✨ האירוע נוצר בהצלחה!');
+      } catch {
+        showToast('שגיאה ביצירת האירוע', 'error');
+      }
+    }
+
+    async function registerToEvent() {
+      const name = document.getElementById('registerName').value.trim();
+      if (!name || !currentEventId) { showToast('נדרש שם', 'error'); return; }
+      try {
+        await fetch(`${API}/events/${currentEventId}/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        document.getElementById('registerName').value = '';
+        await loadAttendees(currentEventId);
+        await loadEvents();
+        showToast(`✓ ${name} נרשם בהצלחה!`);
+      } catch {
+        showToast('שגיאה בהרשמה', 'error');
+      }
+    }
+
+    loadEvents();
+  </script>
+</body>
+</html>
