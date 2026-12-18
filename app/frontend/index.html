@@ -54,7 +54,7 @@
       </label>
       <div class="modal-actions">
         <button class="btn-secondary" onclick="closeModals()">ביטול</button>
-        <button class="btn-primary" onclick="createEvent()">צור אירוע</button>
+        <button class="btn-primary" onclick="submitNewEvent()">צור אירוע</button>
       </div>
     </div>
   </div>
@@ -159,7 +159,7 @@
       overlay.addEventListener('click', e => { if (e.target === overlay) closeModals(); });
     });
 
-    async function createEvent() {
+    async function submitNewEvent() {
       const name = document.getElementById('newName').value.trim();
       if (!name) { showToast('נדרש שם אירוע', 'error'); return; }
       try {
