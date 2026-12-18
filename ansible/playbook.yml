@@ -1,0 +1,8 @@
+---
+- name: Setup EventHub server
+  hosts: app_servers
+  become: true
+  roles:
+    - common
+    - docker
+    - k3s
