@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   next();
 });
@@ -49,6 +49,12 @@ app.post('/events/:id/register', async (req, res) => {
   );
   if (!event) return res.status(404).json({ error: 'event not found' });
   res.json({ message: 'registered', attendees: event.attendees });
+});
+
+app.delete('/events/:id', async (req, res) => {
+  const event = await Event.findByIdAndDelete(req.params.id);
+  if (!event) return res.status(404).json({ error: 'event not found' });
+  res.json({ message: 'deleted' });
 });
 
 app.get('/events/:id/attendees', async (req, res) => {
