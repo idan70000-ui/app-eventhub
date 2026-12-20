@@ -57,6 +57,12 @@ resource "aws_security_group" "app" {
     cidr_blocks = ["0.0.0.0/0"]
   }
   ingress {
+    from_port   = 8080
+    to_port     = 8080
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
     from_port   = 30081
     to_port     = 30081
     protocol    = "tcp"
@@ -71,7 +77,7 @@ resource "aws_security_group" "app" {
   tags = { Name = "${var.project_name}-sg" }
 }
 
-# EC2 for k3s / Jenkins
+# EC2 for k3s
 resource "aws_instance" "app" {
   ami                    = var.ami_id
   instance_type          = var.instance_type
@@ -80,7 +86,18 @@ resource "aws_instance" "app" {
   key_name               = var.key_name
   iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
 
-  tags = { Name = "${var.project_name}-server" }
+  tags = { Name = "${var.project_name}-k3s" }
+}
+
+# EC2 for Jenkins
+resource "aws_instance" "jenkins" {
+  ami                    = var.ami_id
+  instance_type          = var.instance_type
+  subnet_id              = aws_subnet.public.id
+  vpc_security_group_ids = [aws_security_group.app.id]
+  key_name               = var.key_name
+
+  tags = { Name = "${var.project_name}-jenkins" }
 }
 
 # S3 Bucket (backups)
