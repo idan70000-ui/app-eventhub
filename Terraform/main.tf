@@ -102,12 +102,8 @@ resource "aws_instance" "jenkins" {
 
 # S3 Bucket (backups)
 resource "aws_s3_bucket" "backups" {
-  bucket = "${var.project_name}-backups-${random_id.suffix.hex}"
+  bucket = "${var.project_name}-backups-idannadler"
   tags   = { Name = "${var.project_name}-backups" }
-}
-
-resource "random_id" "suffix" {
-  byte_length = 4
 }
 
 # ECR Repository
