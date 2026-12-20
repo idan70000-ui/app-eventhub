@@ -1,6 +1,11 @@
-output "ec2_public_ip" {
-  description = "Public IP of the EC2 instance"
+output "ec2_k3s_ip" {
+  description = "Public IP of the k3s server"
   value       = aws_instance.app.public_ip
+}
+
+output "ec2_jenkins_ip" {
+  description = "Public IP of the Jenkins server"
+  value       = aws_instance.jenkins.public_ip
 }
 
 output "ecr_backend_url" {
