@@ -1,8 +1,16 @@
 ---
-- name: Setup EventHub server
-  hosts: app_servers
+- name: Setup k3s server
+  hosts: k3s_servers
   become: true
   roles:
     - common
     - docker
     - k3s
+
+- name: Setup Jenkins server
+  hosts: jenkins_servers
+  become: true
+  roles:
+    - common
+    - docker
+    - jenkins
