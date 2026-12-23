@@ -1,3 +1,8 @@
 node_modules/
 .env
 *.log
+
+Terraform/.terraform/
+Terraform/*.tfstate
+Terraform/*.tfstate.backup
+Terraform/.terraform.lock.hcl
