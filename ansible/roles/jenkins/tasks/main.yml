@@ -1,30 +1,25 @@
 ---
-- name: Install Java
-  apt:
-    name: openjdk-17-jdk
-    state: present
-    update_cache: yes
+- name: Pull Jenkins Docker image
+  community.docker.docker_image:
+    name: jenkins/jenkins:lts
+    source: pull
 
-- name: Add Jenkins GPG key
-  shell: |
-    curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key | gpg --dearmor -o /usr/share/keyrings/jenkins-keyring.gpg
-  args:
-    creates: /usr/share/keyrings/jenkins-keyring.gpg
+- name: Create Jenkins data directory
+  file:
+    path: /opt/jenkins_home
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: '0755'
 
-- name: Add Jenkins repository
-  shell: |
-    echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.gpg] https://pkg.jenkins.io/debian-stable binary/" > /etc/apt/sources.list.d/jenkins.list
-  args:
-    creates: /etc/apt/sources.list.d/jenkins.list
-
-- name: Install Jenkins
-  apt:
+- name: Run Jenkins container
+  community.docker.docker_container:
     name: jenkins
-    state: present
-    update_cache: yes
-
-- name: Start and enable Jenkins
-  systemd:
-    name: jenkins
+    image: jenkins/jenkins:lts
     state: started
-    enabled: yes
+    restart_policy: always
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - /opt/jenkins_home:/var/jenkins_home
