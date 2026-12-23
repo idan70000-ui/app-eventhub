@@ -7,41 +7,36 @@
 
 ## מה בנינו
 
-אפליקציית web לניהול אירועים — משתמשים יכולים לצפות באירועים, ליצור אירועים חדשים ולהירשם אליהם.
+אפליקציית web לניהול אירועים — משתמשים יכולים לצפות באירועים, ליצור אירועים חדשים, להירשם אליהם ולמחוק אירועים.
 
-**Stack:** Node.js + Express, MongoDB, nginx, Docker, Kubernetes, Jenkins, GitHub Actions, Terraform (AWS), Ansible
+**Stack:** Node.js + Express, MongoDB, nginx, Docker, Kubernetes (k3s), Jenkins, GitHub Actions, Terraform (AWS eu-north-1), Ansible
 
 ---
 
 ## שלבי הפרויקט
 
 ### שלב 1 — App (`feature/app`)
-> **דרישה:** בניית web ו-API עם מסד הנתונים לפי תיאור המוצר (8 נקודות)
-
-בנינו את האפליקציה: שרת Express עם 5 endpoints (events CRUD + register + attendees), חיבור MongoDB דרך Mongoose, ו-frontend בHTML עם UI בעברית. הכל עולה עם `docker compose up`.
+בנינו שרת Express עם 6 endpoints (events CRUD + register + attendees + delete), חיבור MongoDB דרך Mongoose, ו-frontend בHTML עם UI בעברית. הכל עולה עם `docker compose up`.
 
 ### שלב 2 — Docker (`feature/docker`)
-יצרנו Dockerfile לbackend (node:22-alpine, non-root user) ולfrontend (nginx:alpine). הגדרנו docker-compose עם 3 שירותים: mongo, backend (port 3005), frontend (port 8081).
+יצרנו Dockerfile לbackend (node:22-alpine, non-root user) ולfrontend (nginx:alpine, פורט 8080). docker-compose עם 3 שירותים: mongo, backend, frontend.
 
 ### שלב 3 — CI (`feature/ci`)
-הגדרנו שני pipelines אוטומטיים:
-- **GitHub Actions** — מופעל בכל push שמשנה קבצים ב-`app/`, בונה ומעלה images לDockerHub עם tag של commit SHA
-- **Jenkins** — Poll SCM כל 2 דקות, שני stages מקבילים לbuild של backend ו-frontend
+שני pipelines אוטומטיים:
+- **GitHub Actions** — מופעל בכל push לapp/, מריץ tests ובונה images לDockerHub
+- **Jenkins** — Poll SCM כל 2 דקות, stages מקבילים לbuild של backend ו-frontend
 
 ### שלב 4 — Kubernetes (`feature/kubernetes`)
-כתבנו manifest קבצים לכל שירות: Deployment + Service לbackend (ClusterIP) ולfrontend (NodePort 30081), PVC + Deployment + Service ל-MongoDB, ConfigMap ו-Secret. הגדרנו liveness/readiness probes ו-resource limits לכל container.
+Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Secret, liveness/readiness probes ו-resource limits.
 
 ### שלב 5 — Terraform (`feature/terraform`)
-כתבנו קוד Terraform שמקים ב-AWS: VPC + Subnet + IGW + Route Table, Security Group, EC2 t3.medium לk3s, שני ECR repositories, S3 bucket לbackups, ו-IAM Role עם הרשאות ECR+S3 לשרת.
+תשתית ב-AWS (eu-north-1): VPC + Subnet + IGW + Security Group, שני EC2 (k3s + Jenkins), ECR (backend + frontend), S3 לbackups, IAM Role לשרתים.
 
 ### שלב 6 — Ansible (`feature/ansible`)
-כתבנו playbook עם 3 roles שמגדיר את שרת ה-EC2: `common` (packages בסיסיים), `docker` (Docker CE + Compose), `k3s` (k3s cluster + kubeconfig). מריצים אחרי שTerraform הקים את השרת.
+Playbook עם 4 roles שמגדיר שני שרתים מאפס: common, docker, k3s, jenkins. ה-inventory נוצר אוטומטית מ-outputs של Terraform דרך `generate_inventory.sh`.
 
 ### שלב 7 — Tests (`feature/tests`)
-> **דרישה:** בדיקות ל-API — לפחות בדיקה לכל endpoint (3 נקודות)
-> הפרויקט ב-Node.js → משתמשים ב-**Jest** במקום pytest (אושר על ידי המרצה)
-
-כתבנו 9 בדיקות Jest לכל ה-endpoints עם in-memory MongoDB (ללא תלות ב-DB חיצוני). הבדיקות רצות ב-CI ומוודאות שהAPI עובד לפני כל build.
+9 בדיקות Jest לכל ה-endpoints עם in-memory MongoDB. רצות ב-CI לפני כל build.
 
 ---
 
@@ -50,22 +45,23 @@
 ```
 Developer
     │
-    │  git push → feature/* → main
+    │  git push → feature/* → PR → main
     ▼
 GitHub
-    ├── Actions CI → build images → DockerHub (tagged: latest + SHA)
-    └── Jenkins CI → build images → DockerHub (parallel stages)
+    ├── Actions CI → tests → build images → DockerHub
+    └── Jenkins CI → build images → DockerHub (parallel)
 
-AWS (Terraform)
-    ├── VPC + Subnet + IGW + Security Group
-    ├── EC2 t3.medium
+AWS eu-north-1 (Terraform)
+    ├── EC2 k3s (51.21.199.165)
     │       └── Ansible: Docker + k3s
     │               └── kubectl apply -f kubernetes/
-    │                       ├── backend  (2 replicas)
-    │                       ├── frontend (2 replicas, NodePort 30081)
+    │                       ├── backend  (port 3000)
+    │                       ├── frontend (NodePort 30081)
     │                       └── MongoDB  (PVC 1Gi)
+    ├── EC2 Jenkins (13.60.167.52)
+    │       └── Ansible: Docker + Jenkins container (port 8080)
     ├── ECR (backend + frontend images)
-    └── S3 (backups)
+    └── S3 eventhub-backups-idannadler
 ```
 
 ---
@@ -73,46 +69,47 @@ AWS (Terraform)
 ## מבנה הפרויקט
 
 ```
-Final-project-DevOps/
+app-eventhub/
 ├── app/                    # שלב 1+2+7
-│   ├── Readme.md
-│   ├── backend/
-│   │   ├── app.js
-│   │   ├── db.js
-│   │   ├── package.json
-│   │   ├── Dockerfile
-│   │   └── tests/app.test.js
-│   ├── frontend/
-│   │   ├── index.html
-│   │   └── Dockerfile
+│   ├── backend/            # Node.js API
+│   ├── frontend/           # nginx + HTML
 │   └── docker-compose.yml
-├── CI/                     # שלב 3
-│   ├── Readme.md
-│   └── Jenkinsfile
-├── kubernetes/             # שלב 4
-│   ├── Readme.md
-│   ├── backend.yml
-│   ├── frontend.yml
-│   ├── mongo.yml
-│   ├── configmap.yml
-│   └── secret.yml
-├── Terraform/              # שלב 5
-│   ├── Readme.md
+├── .github/workflows/      # שלב 3 — GitHub Actions CI
+├── Terraform/              # שלב 5 — AWS infrastructure
 │   ├── main.tf
 │   ├── variables.tf
 │   └── outputs.tf
-├── ansible/                # שלב 6
-│   ├── Readme.md
+├── ansible/                # שלב 6 — server configuration
+│   ├── generate_inventory.sh
 │   ├── inventory.ini
 │   ├── playbook.yml
 │   └── roles/
 │       ├── common/
 │       ├── docker/
-│       └── k3s/
-└── .github/workflows/ci.yml
+│       ├── k3s/
+│       └── jenkins/
+└── kubernetes/             # שלב 4 — k8s manifests
 ```
 
 ---
+
+## Deploy מאפס
+
+```bash
+# 1. תשתית AWS
+cd Terraform
+terraform apply -var="key_name=eventhub-key"
+
+# 2. עדכון inventory מ-Terraform outputs
+cd ../ansible
+bash generate_inventory.sh
+
+# 3. הגדרת שרתים
+ansible-playbook -i inventory.ini playbook.yml
+
+# 4. deploy האפליקציה
+kubectl apply -f kubernetes/
+```
 
 ## הרצה מקומית
 
@@ -128,17 +125,4 @@ docker compose up -d
 ```bash
 cd app/backend
 npm install && npm test
-```
-
-## Deploy לAWS
-
-```bash
-# תשתית
-cd Terraform && terraform apply -var="key_name=my-key"
-
-# הגדרת שרת
-ansible-playbook -i ansible/inventory.ini ansible/playbook.yml
-
-# deploy
-kubectl apply -f kubernetes/
 ```
