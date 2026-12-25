@@ -22,9 +22,7 @@
 יצרנו Dockerfile לbackend (node:22-alpine, non-root user) ולfrontend (nginx:alpine, פורט 8080). docker-compose עם 3 שירותים: mongo, backend, frontend.
 
 ### שלב 3 — CI (`feature/ci`)
-שני pipelines אוטומטיים:
-- **GitHub Actions** — מופעל בכל push לapp/, מריץ tests ובונה images לDockerHub
-- **Jenkins** — Poll SCM כל 2 דקות, stages מקבילים לbuild של backend ו-frontend
+Pipeline ב-GitHub Actions: בדיקת קוד ← בדיקות Jest ← בניית images ← דחיפה ל-ECR עם תג commit SHA (בלי `latest`) ← עדכון התג בריפו `gitops-eventhub` דרך PR אוטומטי. פרטים ב-`CI/Readme.md`.
 
 ### שלב 4 — Kubernetes (`feature/kubernetes`)
 Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Secret, liveness/readiness probes ו-resource limits.
@@ -48,8 +46,8 @@ Developer
     │  git push → feature/* → PR → main
     ▼
 GitHub
-    ├── Actions CI → tests → build images → DockerHub
-    └── Jenkins CI → build images → DockerHub (parallel)
+    └── Actions CI → code check → tests → build images → ECR (tag = commit SHA)
+                                              └── PR אוטומטי ב-gitops-eventhub (עדכון התג)
 
 AWS eu-north-1 (Terraform)
     ├── EC2 k3s (51.21.199.165)

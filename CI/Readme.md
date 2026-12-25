@@ -1,66 +1,88 @@
-# שלב 3 — CI Pipeline (feature/ci)
+# שלב 3 — CI (GitHub Actions)
+
+> **דרישת פרויקט:** Pipeline כקוד — checkout, בדיקת קוד, בדיקות, בניית images, תיוג לפי commit SHA (לא `latest`), דחיפה ל-ECR, ועדכון התג בריפו ה-GitOps ב-commit.
 
 ## מה עשינו
 
-הגדרנו שני pipelines אוטומטיים שמבנים ומעלים images לDockerHub בכל פוש לrepository:
-אחד בGitHub Actions ואחד בJenkins.
+הגדרנו pipeline אוטומטי ב-GitHub Actions (`.github/workflows/ci.yml`) שרץ בכל שינוי ב-`app/` או בקבצי ה-workflow. הוא בודק את הקוד, מריץ את הבדיקות, בונה את שני ה-images, דוחף אותם ל-ECR עם תג SHA, ומעדכן את התג בריפו `gitops-eventhub`.
 
 ---
 
-## GitHub Actions
+## הזרימה
 
-**קובץ:** `.github/workflows/ci.yml`
+```
+PR ל-main               push ל-main (אחרי מיזוג)
+    │                          │
+    ▼                          ▼
+Code Check  ──►  Run Tests  ──►  Build & Push  ──►  עדכון ריפו GitOps
+(node --check)   (Jest, 9)       (ECR, תג SHA)       (PR אוטומטי + מיזוג)
+```
 
-**מה הוגדר:**
-- Trigger אוטומטי על כל Push או PR למ-`main` שמכיל שינויים בתיקיית `app/`
-- Login אוטומטי לDockerHub עם secrets מGitHub
-- Build ו-push של image לbackend עם שני tags: `latest` ו-`<commit-sha>`
-- Build ו-push של image לfrontend עם אותם tags
-
-**למה SHA?** — כדי שאפשר לדעת בדיוק באיזה commit כל image נבנה, וכדי שArgoCD יזהה שינוי ויעשה redeploy.
-
-**Secrets שהוגדרו ב-GitHub:**
-- `DOCKERHUB_USERNAME`
-- `DOCKERHUB_TOKEN`
+- ב-**Pull Request** רצים רק Code Check ו-Run Tests. ה-job של Build מדולג (`if: github.event_name == 'push'`), כדי ש-PR לא ידחוף images ל-ECR.
+- אחרי **מיזוג ל-`main`** רצים כל השלבים.
+- כל job תלוי בקודם (`needs`): קוד עם שגיאה לא מגיע לבדיקות, ובדיקה שנכשלה לא מגיעה ל-build.
 
 ---
 
-## Jenkins
+## ה-jobs
 
-**קובץ:** `CI/Jenkinsfile`
+### 1. Code Check
+מריץ `node --check` על כל קבצי ה-JavaScript של ה-backend ומוודא שאין שגיאות תחביר.
 
-**מה הוגדר:**
-- Poll SCM כל 2 דקות — Jenkins בודק אם יש commit חדש ומריץ את ה-pipeline אוטומטית
-- שני stages מקבילים (`parallel`) — backend ו-frontend נבנים בו-זמנית, חוסך זמן
-- Login לDockerHub דרך credentials מוצפנים ב-Jenkins
-- Build ו-push של שני images
+### 2. Run Tests
+מריץ 9 בדיקות Jest (`npm test`) מול MongoDB בזיכרון, ללא תלות ב-DB חיצוני.
 
-**Credentials שהוגדרו ב-Jenkins:**
-- `dockerhub-user`
-- `dockerhub-pass`
+### 3. Build & Push Images
+- מתחבר ל-AWS (`configure-aws-credentials`) ול-ECR (`amazon-ecr-login`)
+- בונה image לכל שירות ודוחף ל-ECR ב-`eu-north-1`
+- **התג הוא ה-commit SHA בלבד. אין תג `latest`.**
+
+```
+<account>.dkr.ecr.eu-north-1.amazonaws.com/eventhub-backend:<commit-sha>
+<account>.dkr.ecr.eu-north-1.amazonaws.com/eventhub-frontend:<commit-sha>
+```
+
+כתובת ה-registry נלקחת מהפלט של שלב ה-login (`steps.ecr.outputs.registry`), בלי ערך קשיח.
+
+**למה SHA ולא `latest`?** `latest` משתנה כל הזמן ואי אפשר לדעת איזה קוד מאחוריו. תג SHA מצביע על commit אחד מדויק, ולכן אפשר לדעת מה רץ ולחזור לגרסה קודמת.
+
+### 4. עדכון תג בריפו GitOps
+השלב האחרון ב-job של Build:
+1. משכפל את `gitops-eventhub`
+2. מחליף בקבצי `kubernetes/backend.yml` ו-`kubernetes/frontend.yml` את שורת `image:` לתג החדש
+3. אם התג כבר מעודכן, מסיים בלי commit
+4. אחרת פותח ענף `update-image-<sha>`, עושה commit, פותח PR וממזג אותו
+
+ב-`main` של ריפו ה-GitOps יש הגנה (חובה PR), ולכן ה-pipeline עובד דרך PR ולא דוחף ישירות.
 
 ---
 
-## Images שנוצרים
+## Secrets ב-GitHub (`app-eventhub` ← Settings ← Secrets and variables ← Actions)
 
-```
-<user>/eventhub-backend:latest
-<user>/eventhub-backend:<commit-sha>
+| Secret | שימוש |
+|--------|-------|
+| `AWS_ACCESS_KEY_ID` | התחברות ל-AWS (משתמש `github-actions-deploy`, הרשאת ECR PowerUser) |
+| `AWS_SECRET_ACCESS_KEY` | המפתח הסודי של אותו משתמש |
+| `GITOPS_TOKEN` | Fine-grained token עם הרשאות Contents ו-Pull requests (Read and write) לריפו `gitops-eventhub` בלבד |
 
-<user>/eventhub-frontend:latest
-<user>/eventhub-frontend:<commit-sha>
-```
+> **שים לב:** הטוקן `GITOPS_TOKEN` הוגדר ללא תאריך תפוגה. אם יוגדר לו תפוגה, צריך לחדש אותו (Regenerate token) ולעדכן את ה-secret, אחרת שלב עדכון ה-GitOps ייכשל.
 
 ---
 
-## Flow
+## Jenkinsfile
 
+הקובץ `CI/Jenkinsfile` הוא גרסה ישנה של ה-pipeline שבונה ודוחף ל-DockerHub. הוא **לא** חלק מהזרימה הנוכחית ולא מעודכן ל-ECR ולתיוג SHA. ה-pipeline הפעיל של הפרויקט הוא GitHub Actions.
+
+שרת Jenkins עצמו (`eventhub-jenkins`) מוקם ב-Terraform ומותקן ב-Ansible כ-Docker container על פורט 8080.
+
+---
+
+## בדיקה
+
+אחרי מיזוג ל-`main`:
+1. בלשונית **Actions** שלושת ה-jobs ירוקים
+2. ב-ECR יש image עם תג ה-SHA של המיזוג:
+```bash
+aws ecr list-images --repository-name eventhub-backend --region eu-north-1
 ```
-git push (שינוי ב-app/)
-        │
-        ├── GitHub Actions (מיידי)
-        │       └── build + push → DockerHub
-        │
-        └── Jenkins (עד 2 דקות)
-                └── build + push → DockerHub (parallel)
-```
+3. בריפו `gitops-eventhub` נמצא PR ממוזג בשם `ci: update eventhub images to <sha>`
