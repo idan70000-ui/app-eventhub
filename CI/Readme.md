@@ -69,11 +69,11 @@ Code Check  ──►  Run Tests  ──►  Build & Push  ──►  עדכון
 
 ---
 
-## Jenkinsfile
+## Jenkins
 
-הקובץ `CI/Jenkinsfile` הוא גרסה ישנה של ה-pipeline שבונה ודוחף ל-DockerHub. הוא **לא** חלק מהזרימה הנוכחית ולא מעודכן ל-ECR ולתיוג SHA. ה-pipeline הפעיל של הפרויקט הוא GitHub Actions.
+ה-pipeline של הפרויקט הוא GitHub Actions בלבד (הדרישה מאפשרת Jenkinsfile **או** GitHub Actions). ה-Jenkinsfile הישן, ששלח images ל-DockerHub, הוסר כדי שלא יהיו שני pipelines סותרים.
 
-שרת Jenkins עצמו (`eventhub-jenkins`) מוקם ב-Terraform ומותקן ב-Ansible כ-Docker container על פורט 8080.
+שרת Jenkins עצמו (`eventhub-jenkins`) עדיין מוקם ב-Terraform ומותקן ב-Ansible כ-Docker container על פורט 8080, אך אינו משמש כרגע ל-CI.
 
 ---
 
