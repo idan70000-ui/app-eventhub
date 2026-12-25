@@ -87,3 +87,33 @@ jobs:
           context: ./app/frontend
           push: true
           tags: ${{ steps.ecr.outputs.registry }}/eventhub-frontend:${{ github.sha }}
+
+      - name: Update image tag in GitOps repo
+        env:
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          GITOPS_REPO: idan70000-ui/gitops-eventhub
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${GITOPS_REPO}.git" gitops
+          cd gitops
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          sed -i "s#image: .*eventhub-backend:.*#image: ${REGISTRY}/eventhub-backend:${IMAGE_TAG}#" kubernetes/backend.yml
+          sed -i "s#image: .*eventhub-frontend:.*#image: ${REGISTRY}/eventhub-frontend:${IMAGE_TAG}#" kubernetes/frontend.yml
+
+          if git diff --quiet; then
+            echo "Tags already up to date, nothing to commit"
+            exit 0
+          fi
+
+          BRANCH="update-image-${IMAGE_TAG::7}"
+          git checkout -b "$BRANCH"
+          git commit -am "ci: update eventhub images to ${IMAGE_TAG::7}"
+          git push origin "$BRANCH"
+
+          gh pr create --repo "$GITOPS_REPO" --base main --head "$BRANCH" \
+            --title "ci: update eventhub images to ${IMAGE_TAG::7}" \
+            --body "Automated update from app-eventhub commit ${IMAGE_TAG}"
+          gh pr merge "$BRANCH" --repo "$GITOPS_REPO" --merge
