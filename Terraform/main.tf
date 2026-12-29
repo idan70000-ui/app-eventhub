@@ -4,18 +4,18 @@ provider "aws" {
 
 # VPC
 resource "aws_vpc" "main" {
-  cidr_block           = "10.0.0.0/16"
+  cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
-  tags = { Name = "${var.project_name}-vpc" }
+  tags                 = { Name = "${var.project_name}-vpc" }
 }
 
 # Subnet
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.1.0/24"
+  cidr_block              = var.subnet_cidr
   map_public_ip_on_launch = true
-  tags = { Name = "${var.project_name}-subnet" }
+  tags                    = { Name = "${var.project_name}-subnet" }
 }
 
 # Internet Gateway
@@ -48,25 +48,25 @@ resource "aws_security_group" "app" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_cidr_blocks
   }
   ingress {
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_cidr_blocks
   }
   ingress {
     from_port   = 8080
     to_port     = 8080
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_cidr_blocks
   }
   ingress {
     from_port   = 30081
     to_port     = 30081
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = var.allowed_cidr_blocks
   }
   egress {
     from_port   = 0
@@ -77,13 +77,20 @@ resource "aws_security_group" "app" {
   tags = { Name = "${var.project_name}-sg" }
 }
 
+# Key Pair (public key from a local file; the private key never enters Terraform)
+resource "aws_key_pair" "main" {
+  key_name   = var.key_name
+  public_key = file(var.public_key_path)
+  tags       = { Name = "${var.project_name}-key" }
+}
+
 # EC2 for k3s
 resource "aws_instance" "app" {
   ami                    = var.ami_id
   instance_type          = var.instance_type
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.app.id]
-  key_name               = var.key_name
+  key_name               = aws_key_pair.main.key_name
   iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
 
   tags = { Name = "${var.project_name}-k3s" }
@@ -95,14 +102,14 @@ resource "aws_instance" "jenkins" {
   instance_type          = var.instance_type
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.app.id]
-  key_name               = var.key_name
+  key_name               = aws_key_pair.main.key_name
 
   tags = { Name = "${var.project_name}-jenkins" }
 }
 
 # S3 Bucket (backups)
 resource "aws_s3_bucket" "backups" {
-  bucket = "${var.project_name}-backups-idannadler"
+  bucket = var.backup_bucket_name
   tags   = { Name = "${var.project_name}-backups" }
 }
 
