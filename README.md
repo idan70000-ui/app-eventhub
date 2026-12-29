@@ -9,7 +9,11 @@
 
 אפליקציית web לניהול אירועים — משתמשים יכולים לצפות באירועים, ליצור אירועים חדשים, להירשם אליהם ולמחוק אירועים.
 
-**Stack:** Node.js + Express, MongoDB, nginx, Docker, Kubernetes (k3s), Jenkins, GitHub Actions, Terraform (AWS eu-north-1), Ansible
+**Stack:** Node.js + Express, MongoDB, nginx, Docker, Kubernetes (k3s), GitHub Actions (CI), ECR, GitOps (ArgoCD), Terraform (AWS eu-north-1), Ansible
+
+**שני ריפואים:**
+- `app-eventhub` (הריפו הזה) — קוד האפליקציה, Terraform, Ansible, CI וגיבוי
+- [`gitops-eventhub`](https://github.com/idan70000-ui/gitops-eventhub) — ה-manifests של Kubernetes ו-ArgoCD Application. ה-CI מעדכן בו אוטומטית את תג ה-image
 
 ---
 
@@ -22,19 +26,21 @@
 יצרנו Dockerfile לbackend (node:22-alpine, non-root user) ולfrontend (nginx:alpine, פורט 8080). docker-compose עם 3 שירותים: mongo, backend, frontend.
 
 ### שלב 3 — CI (`feature/ci`)
-Pipeline ב-GitHub Actions: בדיקת קוד ← בדיקות Jest ← בניית images ← דחיפה ל-ECR עם תג commit SHA (בלי `latest`) ← עדכון התג בריפו `gitops-eventhub` דרך PR אוטומטי. פרטים ב-`CI/Readme.md`.
+Pipeline ב-GitHub Actions: בדיקת קוד ← בדיקות Jest ← בניית images ← דחיפה ל-ECR עם תג commit SHA (בלי `latest`) ← עדכון התג בריפו `gitops-eventhub` דרך PR אוטומטי. ב-Pull Request רצות רק הבדיקות; ב-push ל-`main` רץ הכל. הסיסמאות והמפתחות ב-GitHub Secrets בלבד. פרטים ב-`CI/Readme.md`.
+
+**גיבוי (`backup/`):** סקריפט Node.js שמגבה את MongoDB (`mongodump`), דוחס, מעלה ל-S3 עם תאריך בשם הקובץ ושומר רק את 7 הגיבויים האחרונים. נבדק מול S3 אמיתי. פרטים ב-`backup/Readme.md`.
 
 ### שלב 4 — Kubernetes (`feature/kubernetes`)
-Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Secret, liveness/readiness probes ו-resource limits.
+Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Secret, liveness/readiness probes ו-resource limits. ה-manifests נמצאים בריפו `gitops-eventhub` (תיקיית `kubernetes/`).
 
 ### שלב 5 — Terraform (`feature/terraform`)
-תשתית ב-AWS (eu-north-1): VPC + Subnet + IGW + Security Group, שני EC2 (k3s + Jenkins), ECR (backend + frontend), S3 לbackups, IAM Role לשרתים.
+תשתית ב-AWS (eu-north-1): VPC + Subnet + IGW + Security Group, שני EC2 (k3s + Jenkins), ECR (backend + frontend), S3 לbackups, IAM Role לשרת ה-k3s.
 
 ### שלב 6 — Ansible (`feature/ansible`)
 Playbook עם 4 roles שמגדיר שני שרתים מאפס: common, docker, k3s, jenkins. ה-inventory נוצר אוטומטית מ-outputs של Terraform דרך `generate_inventory.sh`.
 
 ### שלב 7 — Tests (`feature/tests`)
-9 בדיקות Jest לכל ה-endpoints עם in-memory MongoDB. רצות ב-CI לפני כל build.
+9 בדיקות Jest ל-API עם in-memory MongoDB. רצות ב-CI לפני כל build.
 
 ---
 
@@ -49,18 +55,21 @@ GitHub
     └── Actions CI → code check → tests → build images → ECR (tag = commit SHA)
                                               └── PR אוטומטי ב-gitops-eventhub (עדכון התג)
 
+gitops-eventhub
+    ├── kubernetes/       (manifests: backend, frontend, mongo, configmap, secret)
+    └── argocd/application.yaml   (ArgoCD Application — עדיין לא הותקן ב-cluster)
+
 AWS eu-north-1 (Terraform)
     ├── EC2 k3s (51.21.199.165)
     │       └── Ansible: Docker + k3s
-    │               └── kubectl apply -f kubernetes/
-    │                       ├── backend  (port 3000)
-    │                       ├── frontend (NodePort 30081)
-    │                       └── MongoDB  (PVC 1Gi)
+    │               └── היעד לפריסה: backend (3000), frontend (NodePort 30081), MongoDB (PVC 1Gi)
     ├── EC2 Jenkins (13.60.167.52)
     │       └── Ansible: Docker + Jenkins container (port 8080)
     ├── ECR (backend + frontend images)
-    └── S3 eventhub-backups-idannadler
+    └── S3 eventhub-backups-idannadler  ← backup/backup.js
 ```
+
+> **מצב נוכחי:** ה-CI, ה-ECR ועדכון ה-GitOps עובדים. ArgoCD עדיין לא מותקן על ה-k3s, ולכן האפליקציה עדיין לא נפרסה אוטומטית על השרת.
 
 ---
 
@@ -73,6 +82,8 @@ app-eventhub/
 │   ├── frontend/           # nginx + HTML
 │   └── docker-compose.yml
 ├── .github/workflows/      # שלב 3 — GitHub Actions CI
+├── CI/                     # שלב 3 — תיעוד ה-pipeline
+├── backup/                 # שלב 3 — גיבוי MongoDB ל-S3 (Node.js)
 ├── Terraform/              # שלב 5 — AWS infrastructure
 │   ├── main.tf
 │   ├── variables.tf
@@ -86,8 +97,10 @@ app-eventhub/
 │       ├── docker/
 │       ├── k3s/
 │       └── jenkins/
-└── kubernetes/             # שלב 4 — k8s manifests
+└── README.md
 ```
+
+ה-manifests של Kubernetes נמצאים בריפו `gitops-eventhub`.
 
 ---
 
@@ -105,9 +118,13 @@ bash generate_inventory.sh
 # 3. הגדרת שרתים
 ansible-playbook -i inventory.ini playbook.yml
 
-# 4. deploy האפליקציה
-kubectl apply -f kubernetes/
+# 4. deploy האפליקציה — ה-manifests בריפו gitops-eventhub
+git clone https://github.com/idan70000-ui/gitops-eventhub.git
+kubectl apply -f gitops-eventhub/kubernetes/
 ```
+
+> אחרי התקנת ArgoCD, שלב 4 יתבצע אוטומטית מ-`gitops-eventhub/argocd/application.yaml`.
+> ה-images ב-ECR פרטיים, ולכן ה-k3s צריך הרשאת משיכה מ-ECR לפני שה-pods יעלו.
 
 ## הרצה מקומית
 
@@ -123,4 +140,12 @@ docker compose up -d
 ```bash
 cd app/backend
 npm install && npm test
+```
+
+## הרצת גיבוי
+
+```bash
+cd backup
+npm install && npm test   # בדיקות יחידה
+# הרצה: ראו backup/Readme.md (משתני סביבה MONGO_URI, S3_BUCKET)
 ```
