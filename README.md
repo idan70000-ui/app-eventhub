@@ -90,7 +90,7 @@ app-eventhub/
 │   └── outputs.tf
 ├── ansible/                # שלב 6 — server configuration
 │   ├── generate_inventory.sh
-│   ├── inventory.ini
+│   ├── inventory.ini       # נוצר אוטומטית, לא נשמר ב-git
 │   ├── playbook.yml
 │   └── roles/
 │       ├── common/
@@ -109,7 +109,7 @@ app-eventhub/
 ```bash
 # 1. תשתית AWS
 cd Terraform
-terraform apply -var="key_name=eventhub-key"
+terraform apply   # יוצר גם את ה-Key Pair מהקובץ eventhub-key.pub
 
 # 2. עדכון inventory מ-Terraform outputs
 cd ../ansible
