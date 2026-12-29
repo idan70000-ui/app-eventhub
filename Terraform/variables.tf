@@ -23,6 +23,37 @@ variable "instance_type" {
 }
 
 variable "key_name" {
-  description = "EC2 Key Pair name"
+  description = "Name of the EC2 Key Pair that Terraform manages"
   type        = string
+  default     = "eventhub-key"
+}
+
+variable "public_key_path" {
+  description = "Path to the SSH public key file used to create the Key Pair (the private key stays on your machine)"
+  type        = string
+  default     = "eventhub-key.pub"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block of the VPC"
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
+variable "subnet_cidr" {
+  description = "CIDR block of the public subnet"
+  type        = string
+  default     = "10.0.1.0/24"
+}
+
+variable "allowed_cidr_blocks" {
+  description = "CIDR blocks allowed to reach the servers (SSH, HTTP, Jenkins, NodePort)"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "backup_bucket_name" {
+  description = "Name of the S3 bucket for MongoDB backups (must be globally unique)"
+  type        = string
+  default     = "eventhub-backups-idannadler"
 }

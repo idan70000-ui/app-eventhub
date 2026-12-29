@@ -12,13 +12,13 @@
 ## מה נוצר ב-AWS
 
 ### רשת
-- **VPC** — רשת פרטית עם CIDR 10.0.0.0/16
-- **Public Subnet** — 10.0.1.0/24, IP ציבורי אוטומטי
+- **VPC** — רשת פרטית (`vpc_cidr`, ברירת מחדל 10.0.0.0/16)
+- **Public Subnet** — `subnet_cidr` (ברירת מחדל 10.0.1.0/24), IP ציבורי אוטומטי
 - **Internet Gateway** — מחבר את ה-VPC לאינטרנט
 - **Route Table** — מנתב את כל הtraffic (0.0.0.0/0) דרך ה-IGW
 
 ### אבטחה
-- **Security Group** — פורטים פתוחים: 22 (SSH), 80 (HTTP), 8080 (Jenkins), 30081 (k8s NodePort)
+- **Security Group** — פורטים פתוחים: 22 (SSH), 80 (HTTP), 8080 (Jenkins), 30081 (k8s NodePort). הכתובות המורשות נקבעות ב-`allowed_cidr_blocks` (ברירת מחדל: הכל)
 
 ### שרתים
 - **EC2 k3s** (`eventhub-k3s`, t3.medium) — מריץ את k3s והאפליקציה. מחובר ל-IAM Role עם הרשאות ECR + S3
@@ -27,6 +27,11 @@
 ### Storage ו-Registry
 - **S3 Bucket** `eventhub-backups-idannadler` — יעד הגיבויים של MongoDB (ראו `backup/Readme.md`)
 - **ECR** × 2 — `eventhub-backend` ו-`eventhub-frontend`. ה-CI דוחף אליהם images עם תג commit SHA
+
+### Key Pair
+- **`aws_key_pair`** — נוצר מקובץ המפתח הציבורי `eventhub-key.pub`, כך שאין צורך ליצור Key Pair ידנית בקונסול
+- מפתח חדש: `ssh-keygen -t rsa -b 4096 -f eventhub-key` ← מעבירים את ה-`.pub` לתיקייה זו ושומרים את הפרטי מחוץ ל-git
+- אם ה-Key Pair כבר קיים ב-AWS (נוצר ידנית בעבר): `terraform import aws_key_pair.main eventhub-key`
 
 ### הרשאות
 - **IAM Role** — מצורפות אליו `AmazonEC2ContainerRegistryFullAccess` ו-`AmazonS3FullAccess`, כך ששרת ה-k3s ניגש ל-ECR ול-S3 בלי credentials בקוד
@@ -39,7 +44,8 @@
 | קובץ | תיאור |
 |------|-------|
 | `main.tf` | כל המשאבים |
-| `variables.tf` | פרמטרים: aws_region, project_name, ami_id, instance_type, key_name (ללא ערך ברירת מחדל — חובה להעביר) |
+| `variables.tf` | כל הערכים הניתנים לשינוי, עם ברירות מחדל: `aws_region`, `project_name`, `ami_id`, `instance_type`, `key_name`, `public_key_path`, `vpc_cidr`, `subnet_cidr`, `allowed_cidr_blocks`, `backup_bucket_name` |
+| `eventhub-key.pub` | המפתח **הציבורי** שממנו Terraform יוצר את ה-Key Pair. המפתח הפרטי (`.pem`) נשאר רק אצלך ואף פעם לא ב-git |
 | `outputs.tf` | תוצאות: `ec2_k3s_ip`, `ec2_jenkins_ip`, `ecr_backend_url`, `ecr_frontend_url`, `s3_bucket_name` |
 
 קבצי המצב (`terraform.tfstate*`) ו-`.terraform/` נשארים מקומיים ואינם נכנסים ל-git.
@@ -52,9 +58,9 @@
 cd Terraform
 
 terraform init                          # הורדת providers
-terraform plan -var="key_name=my-key"   # תצוגה מקדימה
-terraform apply -var="key_name=my-key"  # הרמת התשתית
-terraform destroy -var="key_name=my-key" # מחיקת הכל
+terraform plan      # תצוגה מקדימה
+terraform apply     # הרמת התשתית
+terraform destroy   # מחיקת הכל
 ```
 
 אחרי apply:
