@@ -12,13 +12,14 @@
 
 ## שלב 1 — App (feature/app)
 
-יצרנו שרת Express עם 5 endpoints:
+יצרנו שרת Express עם 6 endpoints:
 
 | Method | Path | תיאור |
 |--------|------|-------|
 | GET | `/health` | בדיקת תקינות — מחזיר `{ status: "ok" }` |
 | GET | `/events` | רשימת כל האירועים מMongoDB |
 | POST | `/events` | יצירת אירוע חדש (name, description, date) |
+| DELETE | `/events/:id` | מחיקת אירוע |
 | POST | `/events/:id/register` | הרשמת משתמש לאירוע |
 | GET | `/events/:id/attendees` | רשימת הנרשמים לאירוע |
 
