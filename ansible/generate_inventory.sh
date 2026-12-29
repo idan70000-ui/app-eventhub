@@ -1,4 +1,5 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TERRAFORM="/mnt/c/Users/idan7/AppData/Local/Microsoft/WinGet/Links/terraform.exe"
 TERRAFORM_DIR="/mnt/c/Users/idan7/OneDrive/Desktop/Final-project-DevOps/app-eventhub/Terraform"
 
@@ -12,7 +13,7 @@ if [ -z "$K3S_IP" ] || [ -z "$JENKINS_IP" ]; then
   exit 1
 fi
 
-cat > "$(dirname "$0")/inventory.ini" <<EOF
+cat > "$SCRIPT_DIR/inventory.ini" <<EOF
 [k3s_servers]
 k3s ansible_host=${K3S_IP} ansible_user=ubuntu ansible_ssh_private_key_file=~/.ssh/eventhub-key.pem
 

@@ -1,0 +1,4 @@
+# Keep shell scripts and Ansible files with LF endings (they run on Linux/WSL)
+*.sh text eol=lf
+ansible/** text eol=lf
+.gitattributes text eol=lf
