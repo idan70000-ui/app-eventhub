@@ -1,0 +1,14 @@
+{
+  "name": "eventhub-backup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MongoDB backup to S3 with 7-backup retention",
+  "main": "backup.js",
+  "scripts": {
+    "start": "node backup.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.0.0"
+  }
+}
