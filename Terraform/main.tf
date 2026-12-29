@@ -82,6 +82,12 @@ resource "aws_key_pair" "main" {
   key_name   = var.key_name
   public_key = file(var.public_key_path)
   tags       = { Name = "${var.project_name}-key" }
+
+  # AWS does not return the public key on import, so without this an imported
+  # key pair would always be planned for replacement.
+  lifecycle {
+    ignore_changes = [public_key]
+  }
 }
 
 # EC2 for k3s
