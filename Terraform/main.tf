@@ -99,6 +99,13 @@ resource "aws_instance" "app" {
   key_name               = aws_key_pair.main.key_name
   iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
 
+  # hop limit 2 lets pods (one network hop behind the node) reach the instance role for S3
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "optional"
+    http_put_response_hop_limit = 2
+  }
+
   tags = { Name = "${var.project_name}-k3s" }
 }
 
@@ -130,6 +137,12 @@ resource "aws_ecr_repository" "frontend" {
   name                 = "${var.project_name}-frontend"
   image_tag_mutability = "MUTABLE"
   tags                 = { Name = "${var.project_name}-frontend" }
+}
+
+resource "aws_ecr_repository" "backup" {
+  name                 = "${var.project_name}-backup"
+  image_tag_mutability = "MUTABLE"
+  tags                 = { Name = "${var.project_name}-backup" }
 }
 
 # IAM Role for EC2
