@@ -83,6 +83,24 @@ INFO Done. Keeping the latest 7 backups.
 
 ---
 
+## Docker image
+
+כדי להריץ את הגיבוי בתוך Kubernetes (CronJob) יש `Dockerfile`:
+
+- **Multi-stage:** `mongodump` מועתק מה-image הרשמי `mongo:7`, ו-Node מריץ את `backup.js`
+- בסיס `node:22-slim` עם הספרייה `libgssapi-krb5-2` ש-`mongodump` צריך
+- רץ כמשתמש רגיל (`node`), לא כ-root
+- ה-image כולל רק את `backup.js` ואת התלויות (בלי בדיקות)
+
+```bash
+docker build -t eventhub-backup backup
+docker run --rm eventhub-backup mongodump --version
+```
+
+ההרצה היא עם אותם משתני סביבה (`MONGO_URI`, `S3_BUCKET` ...), ועם ה-IAM Role של השרת ל-S3.
+
+---
+
 ## בדיקות
 
 ```bash
