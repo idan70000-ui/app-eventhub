@@ -8,7 +8,10 @@
 
 ## איך זה עובד
 
-```
+Ansible רץ מתוך WSL (Ubuntu). הדרישות: המפתח הפרטי ב-`~/.ssh/eventhub-key.pem` (ההרשאות `chmod 600`), ו-Terraform כבר הורץ (`terraform apply`).
+
+```bash
+cd ansible
 bash generate_inventory.sh       # מייצר inventory.ini מ-outputs של Terraform
 ansible-playbook -i inventory.ini playbook.yml   # מגדיר שני שרתים
 ```
@@ -53,18 +56,44 @@ playbook.yml
 
 ## generate_inventory.sh
 
-קובץ `inventory.ini` נוצר אוטומטית מ-outputs של Terraform:
+קובץ `inventory.ini` נוצר אוטומטית מ-outputs של Terraform (`ec2_k3s_ip`, `ec2_jenkins_ip`):
 
 ```bash
 bash generate_inventory.sh
 # inventory.ini updated: k3s=51.21.199.165, jenkins=13.60.167.52
 ```
 
+- הקובץ נכתב תמיד לתיקיית `ansible/`, בלי קשר לתיקייה ממנה מריצים את הסקריפט
+- הוא **לא נשמר ב-git** (מופיע ב-`.gitignore`), כי הכתובות משתנות בכל `terraform apply`
+
 ---
 
 ## idempotent
 
 הרצה שנייה של ה-playbook לא משנה כלום — כל task בודק אם מה שצריך כבר קיים לפני שהוא מריץ.
+
+נבדק בפועל: הרצה שנייה על שני השרתים החזירה:
+
+```
+jenkins : ok=12  changed=0  unreachable=0  failed=0
+k3s     : ok=13  changed=0  unreachable=0  failed=0
+```
+
+> אם המטמון של apt ישן משעה, המשימה `Update apt cache` תדווח `changed` פעם אחת (`cache_valid_time: 3600`). הרצה נוספת אחריה חוזרת ל-`changed=0`.
+
+---
+
+## בעיות נפוצות
+
+**`$'\r': command not found` בהרצת `generate_inventory.sh`**
+Git ל-Windows (`core.autocrlf=true`) הוסיף סיומות שורה של Windows לקבצים. הקובץ `.gitattributes` בשורש הריפו מחייב LF בקבצי `ansible/` וב-`*.sh`, ולכן בהורדה חדשה זה לא אמור לקרות. אם זה קרה בעותק ישן:
+
+```bash
+sed -i 's/\r$//' generate_inventory.sh
+```
+
+**`Unable to parse inventory.ini`**
+הקובץ לא קיים (הוא לא ב-git). מריצים `bash generate_inventory.sh` ואז שוב את ה-playbook.
 
 ---
 
