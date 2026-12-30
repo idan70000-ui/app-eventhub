@@ -53,6 +53,8 @@ docker compose up -d
 - הרשאות מוגדרות לתיקיות nginx
 - מריץ כ-user לא-root: `USER nginx` ✅
 - מחשיף פורט 8080
+- **nginx מעביר את בקשות `/events` ל-backend** (`http://backend:3000`), וה-frontend פונה לנתיב יחסי. כך הדף עובד בלי כתובת קבועה, גם ב-docker compose וגם ב-Kubernetes (שם השירות נקרא `backend` בשניהם)
+- **`/health`** — endpoint משלו שמחזיר `ok`, ללא תלות ב-backend (משמש את בדיקות ה-readiness וה-liveness)
 
 **docker-compose.yml** — פקודה אחת שמרימה את כל המערכת:
 ```bash
