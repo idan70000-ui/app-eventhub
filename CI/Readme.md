@@ -4,7 +4,7 @@
 
 ## מה עשינו
 
-הגדרנו pipeline אוטומטי ב-GitHub Actions (`.github/workflows/ci.yml`) שרץ בכל שינוי ב-`app/` או בקבצי ה-workflow. הוא בודק את הקוד, מריץ את הבדיקות, בונה את שני ה-images, דוחף אותם ל-ECR עם תג SHA, ומעדכן את התג בריפו `gitops-eventhub`.
+הגדרנו pipeline אוטומטי ב-GitHub Actions (`.github/workflows/ci.yml`) שרץ בכל שינוי ב-`app/`, ב-`backup/` או בקבצי ה-workflow. הוא בודק את הקוד, מריץ את הבדיקות, בונה את שלושת ה-images (backend, frontend וגיבוי), דוחף אותם ל-ECR עם תג SHA, ומעדכן את התג בריפו `gitops-eventhub`.
 
 ---
 
@@ -34,7 +34,7 @@ Code Check  ──►  Run Tests  ──►  Build & Push  ──►  עדכון
 
 ### 3. Build & Push Images
 - מתחבר ל-AWS (`configure-aws-credentials`) ול-ECR (`amazon-ecr-login`)
-- בונה image לכל שירות ודוחף ל-ECR ב-`eu-north-1`
+- בונה image לכל שירות (`eventhub-backend`, `eventhub-frontend`, `eventhub-backup`) ודוחף ל-ECR ב-`eu-north-1`
 - **התג הוא ה-commit SHA בלבד. אין תג `latest`.**
 
 ```

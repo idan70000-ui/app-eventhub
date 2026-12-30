@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'backup/**'
       - '.github/workflows/**'
   pull_request:
     branches: [main]
     paths:
       - 'app/**'
+      - 'backup/**'
       - '.github/workflows/**'
 
 jobs:
@@ -87,6 +89,13 @@ jobs:
           context: ./app/frontend
           push: true
           tags: ${{ steps.ecr.outputs.registry }}/eventhub-frontend:${{ github.sha }}
+
+      - name: Build & Push Backup
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backup
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/eventhub-backup:${{ github.sha }}
 
       - name: Update image tag in GitOps repo
         env:
