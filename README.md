@@ -40,7 +40,7 @@ Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Se
 Playbook עם 4 roles שמגדיר שני שרתים מאפס: common, docker, k3s, jenkins. ה-inventory נוצר אוטומטית מ-outputs של Terraform דרך `generate_inventory.sh`.
 
 ### שלב 7 — Tests (`feature/tests`)
-9 בדיקות Jest ל-API עם in-memory MongoDB. רצות ב-CI לפני כל build.
+11 בדיקות Jest ל-API עם in-memory MongoDB, בדיקה לפחות לכל endpoint. רצות ב-CI לפני כל build.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## מה עשינו
 
-בנינו את האפליקציה המלאה: backend ב-Node.js, frontend ב-HTML, חיבור ל-MongoDB, Dockerfiles לכל שירות, ו-9 בדיקות Jest.
+בנינו את האפליקציה המלאה: backend ב-Node.js, frontend ב-HTML, חיבור ל-MongoDB, Dockerfiles לכל שירות, ו-11 בדיקות Jest.
 
 ---
 
@@ -64,7 +64,7 @@ docker compose down    # מורידה הכל
 
 ## שלב 7 — Tests (feature/tests)
 
-כתבנו 9 בדיקות Jest עם in-memory MongoDB (ללא חיבור לDB אמיתי):
+כתבנו 11 בדיקות Jest עם in-memory MongoDB (ללא חיבור לDB אמיתי), לפחות בדיקה אחת לכל endpoint:
 
 | # | בדיקה | תוצאה מצופה |
 |---|-------|-------------|
@@ -77,6 +77,8 @@ docker compose down    # מורידה הכל
 | 7 | POST register ללא שם | 400 + שגיאה |
 | 8 | GET attendees | 200 + רשימת נרשמים |
 | 9 | register לid לא קיים | 404 |
+| 10 | DELETE /events/:id | 200 + `deleted`, והאירוע כבר לא ברשימה |
+| 11 | DELETE לאירוע שלא קיים | 404 + שגיאה |
 
 ```bash
 cd app/backend
