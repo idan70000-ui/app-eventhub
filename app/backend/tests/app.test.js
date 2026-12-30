@@ -110,3 +110,26 @@ test('POST /events/invalid-id/register returns 400', async () => {
     .send({ name: 'Ghost' });
   expect(res.statusCode).toBe(404);
 });
+
+// Test 10: Delete event removes it
+test('DELETE /events/:id deletes the event', async () => {
+  const create = await request(app)
+    .post('/events')
+    .send({ name: 'Event To Delete' });
+  const id = create.body._id;
+
+  const res = await request(app).delete(`/events/${id}`);
+  expect(res.statusCode).toBe(200);
+  expect(res.body.message).toBe('deleted');
+
+  const list = await request(app).get('/events');
+  const ids = list.body.map((e) => e._id);
+  expect(ids).not.toContain(id);
+});
+
+// Test 11: Delete non-existing event returns 404
+test('DELETE /events/:id for a non-existing event returns 404', async () => {
+  const res = await request(app).delete('/events/000000000000000000000000');
+  expect(res.statusCode).toBe(404);
+  expect(res.body.error).toBeDefined();
+});
