@@ -22,3 +22,8 @@ output "s3_bucket_name" {
   description = "S3 bucket for backups"
   value       = aws_s3_bucket.backups.bucket
 }
+
+output "ecr_backup_url" {
+  description = "ECR URL for backup image"
+  value       = aws_ecr_repository.backup.repository_url
+}
