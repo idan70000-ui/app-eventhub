@@ -1,0 +1,55 @@
+---
+# Installs ArgoCD and the Application that deploys the whole app from the GitOps repo.
+# Every step first checks the cluster, so a second run changes nothing.
+- name: Check whether the argocd namespace exists
+  command: "{{ kubectl }} get namespace argocd"
+  register: argocd_ns
+  changed_when: false
+  failed_when: false
+
+- name: Create the argocd namespace
+  command: "{{ kubectl }} create namespace argocd"
+  when: argocd_ns.rc != 0
+
+- name: Check whether ArgoCD is already installed
+  command: "{{ kubectl }} get deployment argocd-server -n argocd"
+  register: argocd_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install ArgoCD {{ argocd_version }} (server-side apply, the CRDs are too big for a normal one)
+  command: "{{ kubectl }} apply -n argocd --server-side -f {{ argocd_manifest_url }}"
+  when: argocd_installed.rc != 0
+
+- name: Wait for the ArgoCD deployments
+  command: "{{ kubectl }} wait --for=condition=Available deployment --all -n argocd --timeout=300s"
+  changed_when: false
+
+- name: Wait for the ArgoCD application controller
+  command: "{{ kubectl }} rollout status statefulset/argocd-application-controller -n argocd --timeout=300s"
+  changed_when: false
+
+- name: Check whether the Application exists
+  command: "{{ kubectl }} get application {{ argocd_application_name }} -n argocd"
+  register: argocd_app
+  changed_when: false
+  failed_when: false
+
+- name: Download the Application definition from the GitOps repo
+  uri:
+    url: "{{ argocd_application_url }}"
+    return_content: true
+  register: argocd_app_manifest
+  when: argocd_app.rc != 0
+
+- name: Create the Application
+  command: "{{ kubectl }} apply -f -"
+  args:
+    stdin: "{{ argocd_app_manifest.content }}"
+  when: argocd_app.rc != 0
+
+- name: Wait until ArgoCD reports the application Synced
+  command: >-
+    {{ kubectl }} wait --for=jsonpath='{.status.sync.status}'=Synced
+    application/{{ argocd_application_name }} -n argocd --timeout=300s
+  changed_when: false

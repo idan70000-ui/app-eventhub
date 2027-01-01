@@ -2,7 +2,7 @@
 
 ## מה עשינו
 
-כתבנו Ansible playbook עם 4 roles שמגדיר שני שרתי EC2 (שנוצרו ב-Terraform) מאפס — k3s server ו-Jenkins server.
+כתבנו Ansible playbook עם 6 roles שמגדיר שני שרתי EC2 (שנוצרו ב-Terraform) מאפס — k3s server ו-Jenkins server. בשרת ה-k3s הוא מגיע עד לאפליקציה רצה: מתקין את k3s, מאפשר לו למשוך images מ-ECR, ומתקין את ArgoCD שפורס את האפליקציה מריפו ה-GitOps.
 
 ---
 
@@ -21,7 +21,9 @@ playbook.yml
    ├── k3s_servers
    │     ├── role: common   → עדכון + חבילות בסיסיות
    │     ├── role: docker   → התקנת Docker CE
-   │     └── role: k3s      → התקנת k3s + kubeconfig
+   │     ├── role: k3s              → התקנת k3s + kubeconfig
+   │     ├── role: ecr_credentials  → משיכת images פרטיים מ-ECR
+   │     └── role: argocd           → ArgoCD + ה-Application (פריסת האפליקציה)
    └── jenkins_servers
          ├── role: common   → עדכון + חבילות בסיסיות
          ├── role: docker   → התקנת Docker CE
@@ -46,6 +48,17 @@ playbook.yml
 - מריץ את install script הרשמי של k3s
 - מפעיל ומגדיר k3s לעלות אוטומטית
 - מעתיק את ה-kubeconfig ל-`~/.kube/config`
+
+### ecr_credentials
+- מוריד את `ecr-credential-provider` (גרסה קבועה, מאומת מול ה-sha256 שלו) ומגדיר ל-k3s להשתמש בו
+- כך ה-kubelet מושך images מ-ECR עם ה-IAM Role של השרת, בלי סיסמאות בשום מקום
+- מפעיל מחדש את k3s רק אם אחד הקבצים השתנה
+
+### argocd
+- יוצר namespace `argocd` ומתקין ArgoCD (גרסה קבועה, `argocd_version` ב-`defaults`), ומחכה שיעלה
+- מגדיר את ה-Application `eventhub` (נלקח מ-`argocd/application.yaml` בריפו ה-GitOps): סנכרון אוטומטי + self-heal
+- מכאן ArgoCD פורס לבד את כל האפליקציה (backend, frontend, MongoDB, Ingress, CronJob הגיבוי), בלי `kubectl apply` ידני
+- כל שלב בודק קודם אם הוא כבר קיים בקלאסטר, ולכן הרצה שנייה לא משנה כלום
 
 ### jenkins
 - מוריד image של `jenkins/jenkins:lts` מ-DockerHub
@@ -105,4 +118,5 @@ Terraform → יוצר EC2 ומחזיר IPs
     └── generate_inventory.sh → כותב IPs ל-inventory.ini
               │
               └── Ansible → מגדיר Docker + k3s + Jenkins על השרתים
+                        └── k3s: גישה ל-ECR + ArgoCD ← פורס את האפליקציה מ-gitops-eventhub
 ```
