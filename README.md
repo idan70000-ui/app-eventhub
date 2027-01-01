@@ -37,7 +37,7 @@ Manifests לכל שירות: Deployment + Service, PVC ל-MongoDB, ConfigMap, Se
 תשתית ב-AWS (eu-north-1): VPC + Subnet + IGW + Security Group, שני EC2 (k3s + Jenkins), ECR (backend + frontend), S3 לbackups, IAM Role לשרת ה-k3s.
 
 ### שלב 6 — Ansible (`feature/ansible`)
-Playbook עם 4 roles שמגדיר שני שרתים מאפס: common, docker, k3s, jenkins. ה-inventory נוצר אוטומטית מ-outputs של Terraform דרך `generate_inventory.sh`.
+Playbook עם 6 roles שמגדיר שני שרתים מאפס: common, docker, k3s, ecr_credentials, argocd, jenkins. אחרי ההרצה ArgoCD מותקן ופורס את האפליקציה מריפו ה-GitOps. ה-inventory נוצר אוטומטית מ-outputs של Terraform דרך `generate_inventory.sh`.
 
 ### שלב 7 — Tests (`feature/tests`)
 11 בדיקות Jest ל-API עם in-memory MongoDB, בדיקה לפחות לכל endpoint. רצות ב-CI לפני כל build.
@@ -56,20 +56,20 @@ GitHub
                                               └── PR אוטומטי ב-gitops-eventhub (עדכון התג)
 
 gitops-eventhub
-    ├── kubernetes/       (manifests: backend, frontend, mongo, configmap, secret)
-    └── argocd/application.yaml   (ArgoCD Application — עדיין לא הותקן ב-cluster)
+    ├── kubernetes/       (manifests: backend, frontend, mongo, ingress, cronjob הגיבוי, configmap, secret)
+    └── argocd/application.yaml   (ArgoCD Application: סנכרון אוטומטי + self-heal)
 
 AWS eu-north-1 (Terraform)
     ├── EC2 k3s (51.21.199.165)
-    │       └── Ansible: Docker + k3s
-    │               └── היעד לפריסה: backend (3000), frontend (NodePort 30081), MongoDB (PVC 1Gi)
+    │       └── Ansible: Docker + k3s + גישה ל-ECR + ArgoCD
+    │               └── ArgoCD פורס: backend (3000), frontend (Ingress, פורט 80), MongoDB (PVC 1Gi), CronJob גיבוי
     ├── EC2 Jenkins (13.60.167.52)
     │       └── Ansible: Docker + Jenkins container (port 8080)
-    ├── ECR (backend + frontend images)
+    ├── ECR (backend, frontend ו-backup images)
     └── S3 eventhub-backups-idannadler  ← backup/backup.js
 ```
 
-> **מצב נוכחי:** ה-CI, ה-ECR ועדכון ה-GitOps עובדים. ArgoCD עדיין לא מותקן על ה-k3s, ולכן האפליקציה עדיין לא נפרסה אוטומטית על השרת.
+> **מצב נוכחי:** כל השרשרת עובדת: CI בונה images ל-ECR ומעדכן את ה-GitOps, ו-ArgoCD (מותקן על ה-k3s) מסנכרן אוטומטית את האפליקציה מהריפו, עם self-heal. הגיבוי היומי רץ כ-CronJob ומעלה ל-S3.
 
 ---
 
