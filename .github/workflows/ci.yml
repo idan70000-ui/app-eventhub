@@ -111,6 +111,7 @@ jobs:
 
           sed -i "s#image: .*eventhub-backend:.*#image: ${REGISTRY}/eventhub-backend:${IMAGE_TAG}#" kubernetes/backend.yml
           sed -i "s#image: .*eventhub-frontend:.*#image: ${REGISTRY}/eventhub-frontend:${IMAGE_TAG}#" kubernetes/frontend.yml
+          sed -i "s#image: .*eventhub-backup:.*#image: ${REGISTRY}/eventhub-backup:${IMAGE_TAG}#" kubernetes/cronjob.yml
 
           if git diff --quiet; then
             echo "Tags already up to date, nothing to commit"

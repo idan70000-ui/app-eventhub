@@ -49,7 +49,7 @@ Code Check  ──►  Run Tests  ──►  Build & Push  ──►  עדכון
 ### 4. עדכון תג בריפו GitOps
 השלב האחרון ב-job של Build:
 1. משכפל את `gitops-eventhub`
-2. מחליף בקבצי `kubernetes/backend.yml` ו-`kubernetes/frontend.yml` את שורת `image:` לתג החדש
+2. מחליף בקבצי `kubernetes/backend.yml`, `kubernetes/frontend.yml` ו-`kubernetes/cronjob.yml` את שורת `image:` לתג החדש
 3. אם התג כבר מעודכן, מסיים בלי commit
 4. אחרת פותח ענף `update-image-<sha>`, עושה commit, פותח PR וממזג אותו
 
