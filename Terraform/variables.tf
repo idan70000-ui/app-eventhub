@@ -57,3 +57,9 @@ variable "backup_bucket_name" {
   type        = string
   default     = "eventhub-backups-idannadler"
 }
+
+variable "k3s_volume_size" {
+  description = "Root disk size (GB) of the k3s server"
+  type        = number
+  default     = 20
+}

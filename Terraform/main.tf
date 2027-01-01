@@ -99,6 +99,11 @@ resource "aws_instance" "app" {
   key_name               = aws_key_pair.main.key_name
   iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
 
+  # bigger disk: container images (app, backup, ArgoCD) do not fit in the default 8 GB
+  root_block_device {
+    volume_size = var.k3s_volume_size
+  }
+
   # hop limit 2 lets pods (one network hop behind the node) reach the instance role for S3
   metadata_options {
     http_endpoint               = "enabled"
