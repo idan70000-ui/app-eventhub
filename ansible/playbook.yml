@@ -6,6 +6,8 @@
     - common
     - docker
     - k3s
+    - ecr_credentials
+    - argocd
 
 - name: Setup Jenkins server
   hosts: jenkins_servers

@@ -1,0 +1,7 @@
+---
+argocd_version: v3.6.7
+argocd_manifest_url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml"
+# the Application (repo, path, auto-sync, self-heal) lives in the GitOps repo, single source of truth
+argocd_application_url: "https://raw.githubusercontent.com/idan70000-ui/gitops-eventhub/main/argocd/application.yaml"
+argocd_application_name: eventhub
+kubectl: /usr/local/bin/k3s kubectl

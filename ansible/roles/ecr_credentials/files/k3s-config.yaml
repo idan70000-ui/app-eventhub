@@ -1,0 +1,3 @@
+kubelet-arg:
+  - "image-credential-provider-bin-dir=/var/lib/rancher/credentialprovider/bin"
+  - "image-credential-provider-config=/var/lib/rancher/credentialprovider/config.yaml"

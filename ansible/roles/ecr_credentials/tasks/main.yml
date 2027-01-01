@@ -1,0 +1,53 @@
+---
+# Lets k3s pull private images from ECR using the server's IAM Role (no passwords anywhere).
+- name: Create the credential provider and k3s config directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ ecr_provider_dir }}"
+    - "{{ ecr_provider_dir }}/bin"
+    - /etc/rancher/k3s
+
+- name: Download ecr-credential-provider (checked against its published sha256)
+  get_url:
+    url: "{{ ecr_provider_url }}"
+    dest: "{{ ecr_provider_dir }}/bin/ecr-credential-provider"
+    checksum: "sha256:{{ ecr_provider_url }}.sha256"
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart k3s
+
+- name: Configure which images the provider handles
+  copy:
+    src: credential-provider-config.yaml
+    dest: "{{ ecr_provider_dir }}/config.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s
+
+- name: Tell the kubelet (k3s) to use the provider
+  copy:
+    src: k3s-config.yaml
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart k3s
+
+# apply a restart now (only if something above changed), before anything pulls images
+- name: Apply pending k3s restart
+  meta: flush_handlers
+
+- name: Wait until the k3s node is Ready
+  command: /usr/local/bin/k3s kubectl wait --for=condition=Ready node --all --timeout=60s
+  register: node_ready
+  until: node_ready.rc == 0
+  retries: 20
+  delay: 5
+  changed_when: false
